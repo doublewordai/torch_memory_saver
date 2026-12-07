@@ -49,6 +49,10 @@ def _setup_function_signatures(cdll):
     cdll.tms_pause.restype = ctypes.c_int
     cdll.tms_resume.argtypes = [ctypes.c_char_p]
     cdll.tms_resume.restype = ctypes.c_int
+    cdll.tms_unbacked_extents.argtypes = [
+        ctypes.c_char_p, ctypes.c_int, ctypes.c_bool, ctypes.POINTER(ctypes.c_uint64), ctypes.c_size_t,
+    ]
+    cdll.tms_unbacked_extents.restype = ctypes.c_int64
     cdll.tms_affected_devices.argtypes = [
         ctypes.c_char_p,
         ctypes.POINTER(ctypes.c_int),
