@@ -50,6 +50,33 @@ _multi_device_only = pytest.mark.skipif(
 )
 
 
+def _check_weight_extents(hook_mode):
+    saver = torch_memory_saver.torch_memory_saver
+    saver.hook_mode = hook_mode
+    device = torch.cuda.current_device()
+    with saver.region(tag="weights"):
+        weights = torch.ones(1024, device=device)
+    with saver.region(tag="backed", enable_cpu_backup=True):
+        backed = torch.ones_like(weights)
+    extents = saver.unbacked_extents("weights", device)
+    assert any(base <= weights.data_ptr() < base + size for base, size in extents)
+    with pytest.raises(ValueError):
+        saver.unbacked_extents("backed", device)
+    saver.pause("weights")
+    assert extents == saver.unbacked_extents("weights", device, paused=True)
+    with pytest.raises(ValueError):
+        saver.unbacked_extents("weights", device)
+    saver.resume("weights")
+    assert extents == saver.unbacked_extents("weights", device)
+    assert backed.sum().item() == 1024
+
+
+@pytest.mark.skipif(not torch.cuda.is_available() or torch.version.hip, reason="requires CUDA")
+@pytest.mark.parametrize("hook_mode", _HOOK_MODES)
+def test_unbacked_weight_extents(hook_mode):
+    _test_core(_check_weight_extents, hook_mode=hook_mode)
+
+
 @pytest.mark.parametrize("hook_mode", _HOOK_MODES)
 def test_simple(hook_mode):
     _test_core(simple.run, hook_mode=hook_mode)

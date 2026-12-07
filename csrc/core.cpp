@@ -180,6 +180,26 @@ uint32_t TorchMemorySaver::affected_devices(const char* tag, int* out_device_ids
     return count;
 }
 
+// Enumerate exactly the application-visible bytes pause(tag) will discard.
+// A mixed tag cannot be externalized by a single-device caller.
+int64_t TorchMemorySaver::unbacked_extents(const char* tag, int device, bool paused,
+                                          uint64_t* pairs, size_t capacity) {
+    const std::lock_guard<std::mutex> lock(allocator_metadata_mutex_);
+    size_t count = 0;
+    for (const auto& [ptr, metadata] : allocation_metadata_) {
+        if (metadata.tag != tag) continue;
+        if (static_cast<int>(metadata.device) != device || metadata.enable_cpu_backup ||
+            metadata.enable_disk_backup || (metadata.state == AllocationState::PAUSED) != paused)
+            return -1;
+        if (count < capacity) {
+            pairs[2 * count] = reinterpret_cast<uintptr_t>(ptr);
+            pairs[2 * count + 1] = metadata.raw_size;
+        }
+        ++count;
+    }
+    return count;
+}
+
 cudaError_t TorchMemorySaver::pause(const std::string& tag) {
 #if TMS_ROCM_LEGACY_CHUNKED
     ROCmHIPImplementation::rocm_pause(tag, allocation_metadata_, allocator_metadata_mutex_);

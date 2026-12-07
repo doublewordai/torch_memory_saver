@@ -80,6 +80,24 @@ class TorchMemorySaver:
         with self._impl.disable():
             yield
 
+    def unbacked_extents(self, tag: str, device: int, *, paused: bool = False):
+        """Return (address, byte length) for a quiesced tag on one CUDA device.
+
+        The caller owns quiescence until pause/resume completes. Reject a tag
+        with host or disk backups, mixed devices, or inconsistent mapping state.
+        """
+        if not tag:
+            raise ValueError("an explicit allocation tag is required")
+        self._ensure_initialized()
+        query = self._impl._binary_wrapper.cdll.tms_unbacked_extents
+        count = query(tag.encode(), device, paused, None, 0)
+        if count < 0:
+            raise ValueError("tag includes backed, foreign-device, or unavailable allocations")
+        pairs = (ctypes.c_uint64 * (2 * count))()
+        if query(tag.encode(), device, paused, pairs, count) != count:
+            raise RuntimeError("allocation inventory changed while reading a quiesced tag")
+        return sorted(zip(pairs[::2], pairs[1::2]))
+
     def pause(self, tag: Optional[str] = None):
         """Pause memory for specific tag or all memory if tag is None"""
         self._ensure_initialized()

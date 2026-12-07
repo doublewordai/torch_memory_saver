@@ -67,6 +67,7 @@ public:
 
     cudaError_t pause(const std::string& tag);
     cudaError_t resume(const std::string& tag);
+    int64_t unbacked_extents(const char* tag, int device, bool paused, uint64_t* pairs, size_t capacity);
     uint32_t affected_devices(const char* tag, int* out_device_ids, uint32_t capacity);
     void set_memory_margin_bytes(uint64_t value) {
 #if defined(USE_XPU)

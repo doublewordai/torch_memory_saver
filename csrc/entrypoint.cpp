@@ -126,6 +126,10 @@ void tms_set_interesting_region(bool is_interesting_region) {
     thread_local_config.set_interesting_region(is_interesting_region);
 }
 
+int64_t tms_unbacked_extents(const char* tag, int device, bool paused, uint64_t* pairs, size_t capacity) {
+    return TorchMemorySaver::instance().unbacked_extents(tag, device, paused, pairs, capacity);
+}
+
 bool tms_get_interesting_region() {
     return thread_local_config.is_interesting_region();
 }
